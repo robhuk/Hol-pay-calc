@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#A50034">
+<meta name="description" content="Calculate an estimated backdated holiday payment using the 7.5% method.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Holiday Pay Calculator</title>
+<style>
+:root{color-scheme:light;--red:#A50034;--gold:#e7b52c;--ink:#202124;--muted:#687078;--paper:#f5f3ef;--line:#e2dfda;--green:#187a45}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:var(--red);color:white;padding:22px 18px 20px;padding-top:calc(22px + env(safe-area-inset-top));box-shadow:0 2px 8px #0002}
+.wrap{max-width:620px;margin:auto}header h1{font-size:1.35rem;margin:0;font-weight:750}header p{margin:5px 0 0;font-size:.88rem;opacity:.9}
+main{padding:18px 14px 36px}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin:0 0 14px;box-shadow:0 2px 8px #00000008}
+h2{font-size:1rem;margin:0 0 14px}.field{margin:0 0 15px}.field:last-child{margin-bottom:0}label{display:block;font-weight:650;font-size:.9rem;margin-bottom:6px}
+input,select{width:100%;font:inherit;border:1px solid #c9c6c1;border-radius:10px;background:#fff;padding:13px 12px;min-height:48px;color:var(--ink);outline:none}
+input:focus,select:focus{border-color:var(--red);box-shadow:0 0 0 3px #a500341c}
+.hint{color:var(--muted);font-size:.78rem;margin-top:5px}
+.rows{display:grid;gap:10px}.calc-row{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:.92rem}.calc-row span:first-child{color:var(--muted)}.calc-row strong{font-variant-numeric:tabular-nums;text-align:right}
+.rule{border:0;border-top:1px solid var(--line);margin:13px 0}
+.result{background:#fff;border:2px solid #b6d9c4;border-radius:16px;padding:18px;margin-bottom:14px}
+.eyebrow{font-size:.75rem;letter-spacing:.055em;font-weight:800;color:var(--green)}
+.amount{font-size:2.25rem;line-height:1.2;font-weight:800;color:var(--green);font-variant-numeric:tabular-nums;margin:5px 0}
+.formula{color:var(--muted);font-size:.83rem}
+.negative{color:#a33}.actions{display:flex;gap:10px;margin-top:14px}
+button{border:0;border-radius:10px;padding:12px 14px;font:inherit;font-weight:700;min-height:46px;cursor:pointer;flex:1}
+.primary{background:var(--red);color:white}.secondary{background:#f0eee9;color:var(--ink);border:1px solid var(--line)}
+footer{text-align:center;color:var(--muted);font-size:.76rem;padding:0 18px 24px}
+@media(min-width:520px){main{padding-top:24px}.card,.result{padding:22px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>💷 Holiday Pay Calculator</h1><p>Estimate a one-off backdated holiday payment</p></div></header>
+<main class="wrap">
+<section class="card">
+<h2>1. Previous earnings</h2>
+<div class="field"><label for="taxYear">Tax year</label><select id="taxYear"><option>2026/27</option><option selected>2025/26</option><option>2024/25</option><option>2023/24</option><option>2022/23</option><option>Other</option></select></div>
+<div class="field"><label for="earnings">Previous total earnings (£)</label><input id="earnings" type="text" inputmode="decimal" autocomplete="off" placeholder="e.g. 49500" aria-describedby="earningsHint"><div class="hint" id="earningsHint">Enter your total earnings for the selected tax year.</div></div>
+</section>
+<section class="card">
+<h2>2. Current salary</h2>
+<div class="field"><label for="salary">Current annual basic salary (£)</label><input id="salary" type="text" inputmode="decimal" autocomplete="off" value="41292"></div>
+</section>
+<section class="card">
+<h2>3. Calculation</h2>
+<div class="rows">
+<div class="calc-row"><span>Previous earnings</span><strong id="earningsOut">£0.00</strong></div>
+<div class="calc-row"><span>Less: current salary</span><strong id="salaryOut">£41,292.00</strong></div>
+<hr class="rule">
+<div class="calc-row"><strong>Y – Earnings difference</strong><strong id="differenceOut">—</strong></div>
+<div class="calc-row"><span>Holiday payment rate</span><strong>7.5%</strong></div>
+</div>
+</section>
+<section class="result" aria-live="polite" aria-atomic="true">
+<div class="eyebrow">ESTIMATED ONE-OFF HOLIDAY PAYMENT</div>
+<div class="amount" id="paymentOut">£0.00</div>
+<div class="formula" id="formulaOut">Enter previous earnings to see the live calculation.</div>
+<div class="hint negative" id="negativeNote" hidden>Previous earnings are below current salary. The formula produces a negative figure, so no positive payment is estimated.</div>
+</section>
+<div class="actions">
+<button class="primary" id="copyBtn" type="button">Copy calculation</button>
+<button class="secondary" id="resetBtn" type="button">Reset</button>
+</div>
+</main>
+<footer>Estimate only. Uses the formula: (previous earnings − current salary) × 7.5%. Does not calculate tax or National Insurance.</footer>
+<script>
+const $ = id => document.getElementById(id);
+const money = n => new Intl.NumberFormat('en-GB',{style:'currency',currency:'GBP'}).format(n);
+function parseAmount(value){
+  const cleaned = value.replace(/[£,\s]/g,'');
+  if(cleaned === '') return null;
+  const n = Number(cleaned);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+function update(){
+  const e = parseAmount($('earnings').value), s = parseAmount($('salary').value);
+  $('earningsOut').textContent = e === null ? '—' : money(e);
+  $('salaryOut').textContent = s === null ? '—' : money(s);
+  const valid = e !== null && s !== null;
+  if(!valid){
+    $('differenceOut').textContent='—'; $('paymentOut').textContent='—';
+    $('formulaOut').textContent='Enter valid earnings and salary figures to see the live calculation.';
+    $('negativeNote').hidden=true; return;
+  }
+  const y=e-s, raw=y*0.075, estimate=Math.max(0,raw);
+  $('differenceOut').textContent=money(y);
+  $('differenceOut').classList.toggle('negative',y<0);
+  $('paymentOut').textContent=money(estimate);
+  $('formulaOut').textContent=`${money(y)} × 7.5% = ${money(raw)}`;
+  $('negativeNote').hidden=!(y<0);
+}
+$('earnings').addEventListener('input',update);
+$('salary').addEventListener('input',update);
+$('taxYear').addEventListener('change',update);
+$('resetBtn').addEventListener('click',()=>{$('earnings').value='';$('salary').value='41292';$('taxYear').value='2025/26';update();});
+$('copyBtn').addEventListener('click',async()=>{
+  const e=parseAmount($('earnings').value),s=parseAmount($('salary').value);
+  if(e===null||s===null){$('earnings').focus();return;}
+  const y=e-s,raw=y*.075;
+  const text=`BACKDATED HOLIDAY PAY CALCULATION\nTax year: ${$('taxYear').value}\nPrevious earnings: ${money(e)}\nCurrent salary: ${money(s)}\nEarnings difference (Y): ${money(y)}\nRate: 7.5%\nEstimated one-off holiday payment: ${money(Math.max(0,raw))}`;
+  try{await navigator.clipboard.writeText(text);$('copyBtn').textContent='Copied ✓';setTimeout(()=>$('copyBtn').textContent='Copy calculation',1600);}
+  catch{ $('copyBtn').textContent='Copy unavailable';setTimeout(()=>$('copyBtn').textContent='Copy calculation',1600);}
+});
+update();
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>

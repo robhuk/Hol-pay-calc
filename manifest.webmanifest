@@ -1,0 +1,18 @@
+{
+  "name": "Holiday Pay Calculator",
+  "short_name": "Holiday Pay",
+  "description": "Backdated holiday pay estimate calculator",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f3ef",
+  "theme_color": "#A50034",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
